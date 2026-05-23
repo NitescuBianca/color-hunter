@@ -1,0 +1,958 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Color Hunter</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Teko:wght@400;600;700&family=Chakra+Petch:wght@400;600;700&family=DM+Sans:wght@300;400;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #111110;
+      --surface: #1a1a19;
+      --border: #2a2a28;
+      --text: #F0EDE6;
+      --muted: #6b6b60;
+      --accent: #C8FF00;
+      --orange: #E8521A;
+      --teal: #1a4a44;
+      --radius: 10px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow-x: hidden;
+      transition: background 0.8s ease;
+    }
+
+    /* ── Level backgrounds ── */
+    body.level-1 { background: #111110; }
+    body.level-2 { background: #0f1a0f; }
+    body.level-3 { background: #1a0f0a; }
+    body.level-4 { background: #0a0f1a; }
+    body.level-5 { background: #1a0a14; }
+
+    /* ── Animated background canvas ── */
+    #bgCanvas {
+      position: fixed; inset: 0;
+      width: 100%; height: 100%;
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0;
+      transition: opacity 1s ease;
+    }
+    #bgCanvas.active { opacity: 1; }
+
+    /* ── Noise overlay ── */
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.05'/%3E%3C/svg%3E");
+      pointer-events: none; z-index: 1;
+    }
+
+    /* ── Screens ── */
+    .screen {
+      display: none;
+      width: 100%;
+      max-width: 520px;
+      padding: 24px 20px;
+      animation: fadeIn 0.35s ease;
+      position: relative;
+      z-index: 2;
+    }
+    .screen.active { display: flex; flex-direction: column; align-items: center; gap: 20px; }
+
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* ── Typography ── */
+    .logo {
+      font-family: 'Teko', sans-serif;
+      font-weight: 700;
+      font-size: 5rem;
+      letter-spacing: 6px;
+      color: var(--accent);
+      line-height: 1;
+      text-shadow: 0 0 60px rgba(200,255,0,0.25), 3px 3px 0 rgba(232,82,26,0.4);
+      text-transform: uppercase;
+    }
+    .subtitle {
+      font-family: 'Chakra Petch', monospace;
+      font-size: 0.65rem;
+      letter-spacing: 4px;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    h2 {
+      font-family: 'Teko', sans-serif;
+      font-weight: 600;
+      font-size: 2.2rem;
+      letter-spacing: 3px;
+      color: var(--text);
+      text-transform: uppercase;
+    }
+    .label {
+      font-family: 'Chakra Petch', monospace;
+      font-size: 0.6rem;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    /* ── Level-up flash ── */
+    .levelup-flash {
+      position: fixed; inset: 0;
+      z-index: 100;
+      pointer-events: none;
+      opacity: 0;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .levelup-flash.fire {
+      animation: flashAnim 0.8s ease forwards;
+    }
+    .levelup-text {
+      font-family: 'Teko', sans-serif;
+      font-size: 6rem;
+      font-weight: 700;
+      letter-spacing: 8px;
+      color: var(--orange);
+      text-shadow: 0 0 40px rgba(232,82,26,0.8), 0 0 80px rgba(232,82,26,0.4);
+      text-transform: uppercase;
+    }
+    @keyframes flashAnim {
+      0% { opacity: 0; transform: scale(0.8); background: rgba(232,82,26,0.15); }
+      30% { opacity: 1; transform: scale(1.05); }
+      70% { opacity: 1; }
+      100% { opacity: 0; background: transparent; }
+    }
+
+    /* ── Buttons ── */
+    .btn {
+      font-family: 'Chakra Petch', monospace;
+      font-size: 0.7rem;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      padding: 14px 32px;
+      border: none;
+      border-radius: var(--radius);
+      cursor: pointer;
+      transition: all 0.15s;
+      width: 100%;
+      font-weight: 600;
+    }
+    .btn-primary {
+      background: var(--accent);
+      color: #111110;
+    }
+    .btn-primary:hover { background: #d4ff26; transform: translateY(-1px); box-shadow: 0 8px 24px rgba(200,255,0,0.2); }
+    .btn-secondary {
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn-secondary:hover { border-color: var(--muted); background: var(--surface); }
+    .btn-orange {
+      background: var(--orange);
+      color: #F0EDE6;
+    }
+    .btn-orange:hover { background: #f06030; transform: translateY(-1px); box-shadow: 0 8px 24px rgba(232,82,26,0.3); }
+
+    /* ── Level selector ── */
+    .level-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 10px;
+      width: 100%;
+    }
+    .level-btn {
+      aspect-ratio: 1;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface);
+      color: var(--text);
+      font-family: 'Teko', sans-serif;
+      font-size: 1.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0;
+      position: relative;
+      overflow: hidden;
+      /* base transition — overridden per level */
+      transition: border-color 0.15s, color 0.15s, background 0.15s;
+    }
+    .level-btn small {
+      font-family: 'Chakra Petch', monospace;
+      font-size: 0.45rem;
+      letter-spacing: 1px;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+    .level-btn.selected {
+      border-color: var(--orange);
+      color: var(--orange);
+      background: rgba(232,82,26,0.08);
+    }
+
+    /* ── Level 1 — gentle drop: tiny bob down ── */
+    @keyframes lv1-drop {
+      0%   { transform: translateY(0); }
+      40%  { transform: translateY(3px); }
+      70%  { transform: translateY(-1px); }
+      100% { transform: translateY(0); }
+    }
+    .level-btn[data-level="1"]:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: rgba(200,255,0,0.07);
+      animation: lv1-drop 0.35s ease;
+    }
+
+    /* ── Level 2 — medium drop + slight bounce ── */
+    @keyframes lv2-drop {
+      0%   { transform: translateY(0); }
+      35%  { transform: translateY(7px); }
+      60%  { transform: translateY(-3px); }
+      80%  { transform: translateY(2px); }
+      100% { transform: translateY(0); }
+    }
+    .level-btn[data-level="2"]:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: rgba(200,255,0,0.07);
+      animation: lv2-drop 0.45s ease;
+    }
+
+    /* ── Level 3 — strong drop + glow pulse ── */
+    @keyframes lv3-drop {
+      0%   { transform: translateY(0) scale(1); box-shadow: none; }
+      30%  { transform: translateY(12px) scale(0.96); }
+      55%  { transform: translateY(-5px) scale(1.04); box-shadow: 0 0 18px rgba(232,82,26,0.5); }
+      75%  { transform: translateY(3px) scale(0.99); }
+      100% { transform: translateY(0) scale(1); box-shadow: none; }
+    }
+    .level-btn[data-level="3"]:hover {
+      border-color: var(--orange);
+      color: var(--orange);
+      background: rgba(232,82,26,0.1);
+      animation: lv3-drop 0.55s cubic-bezier(.36,.07,.19,.97);
+    }
+
+    /* ── Level 4 — earthquake shake ── */
+    @keyframes lv4-shake {
+      0%   { transform: translateX(0) rotate(0deg); }
+      10%  { transform: translateX(-6px) rotate(-2deg); }
+      20%  { transform: translateX(6px) rotate(2deg); }
+      30%  { transform: translateX(-8px) rotate(-1deg); }
+      40%  { transform: translateX(8px) rotate(1deg); }
+      50%  { transform: translateX(-5px) rotate(-2deg); }
+      60%  { transform: translateX(5px) rotate(2deg); }
+      70%  { transform: translateX(-3px) rotate(-1deg); }
+      80%  { transform: translateX(3px) rotate(1deg); }
+      90%  { transform: translateX(-1px); }
+      100% { transform: translateX(0) rotate(0deg); }
+    }
+    .level-btn[data-level="4"]:hover {
+      border-color: var(--orange);
+      color: var(--orange);
+      background: rgba(232,82,26,0.12);
+      box-shadow: 0 0 24px rgba(232,82,26,0.4);
+      animation: lv4-shake 0.6s cubic-bezier(.36,.07,.19,.97);
+    }
+
+    /* ── Level 5 — full chaos: shake + scale + flash ── */
+    @keyframes lv5-chaos {
+      0%   { transform: translateX(0) scale(1) rotate(0deg); filter: brightness(1); }
+      8%   { transform: translateX(-10px) scale(1.06) rotate(-3deg); filter: brightness(1.4); }
+      16%  { transform: translateX(10px) scale(0.94) rotate(3deg); filter: brightness(0.8); }
+      24%  { transform: translateX(-12px) scale(1.08) rotate(-2deg); filter: brightness(1.6); }
+      32%  { transform: translateX(12px) scale(0.92) rotate(2deg); filter: brightness(0.7); }
+      40%  { transform: translateX(-8px) scale(1.05) rotate(-3deg); filter: brightness(1.3); }
+      48%  { transform: translateX(8px) scale(0.96) rotate(3deg); filter: brightness(1); }
+      56%  { transform: translateX(-5px) scale(1.02) rotate(-1deg); }
+      64%  { transform: translateX(5px) scale(0.98) rotate(1deg); }
+      72%  { transform: translateX(-3px) scale(1.01); }
+      80%  { transform: translateX(3px) scale(0.99); }
+      90%  { transform: translateX(-1px); }
+      100% { transform: translateX(0) scale(1) rotate(0deg); filter: brightness(1); }
+    }
+    /* ripple flash for level 5 */
+    .level-btn[data-level="5"]::after {
+      content: '';
+      position: absolute; inset: 0;
+      background: radial-gradient(circle, rgba(232,82,26,0.5) 0%, transparent 70%);
+      opacity: 0;
+      border-radius: inherit;
+      transition: opacity 0.1s;
+      pointer-events: none;
+    }
+    .level-btn[data-level="5"]:hover::after { opacity: 1; }
+    .level-btn[data-level="5"]:hover {
+      border-color: var(--orange);
+      color: var(--orange);
+      background: rgba(232,82,26,0.15);
+      box-shadow: 0 0 32px rgba(232,82,26,0.6), 0 0 60px rgba(232,82,26,0.2);
+      animation: lv5-chaos 0.75s cubic-bezier(.36,.07,.19,.97);
+    }
+
+    /* ── Color circle ── */
+    .color-circle {
+      width: 180px; height: 180px;
+      border-radius: 50%;
+      border: 3px solid rgba(255,255,255,0.08);
+      box-shadow: 0 0 80px rgba(0,0,0,0.6), inset 0 0 30px rgba(0,0,0,0.2);
+      transition: background 0.3s;
+      flex-shrink: 0;
+    }
+
+    /* ── Countdown ring ── */
+    .countdown-wrap {
+      position: relative;
+      width: 220px; height: 220px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .countdown-wrap .color-circle { position: absolute; }
+    .countdown-svg {
+      position: absolute; top: 0; left: 0;
+      width: 100%; height: 100%;
+      transform: rotate(-90deg);
+    }
+    .countdown-ring {
+      fill: none;
+      stroke: var(--orange);
+      stroke-width: 3;
+      stroke-dasharray: 660;
+      stroke-dashoffset: 0;
+      stroke-linecap: round;
+      transition: stroke-dashoffset 0.1s linear;
+    }
+    .countdown-num {
+      position: absolute;
+      font-family: 'Teko', sans-serif;
+      font-size: 2.5rem;
+      color: var(--orange);
+      bottom: -10px;
+      left: 50%; transform: translateX(-50%);
+    }
+
+    /* ── Hex display ── */
+    .hex-tag {
+      font-family: 'Chakra Petch', monospace;
+      font-size: 0.8rem;
+      padding: 6px 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 100px;
+      color: var(--text);
+      letter-spacing: 2px;
+    }
+
+    /* ── Game image area ── */
+    .game-canvas-wrap {
+      position: relative;
+      width: 100%;
+      border-radius: var(--radius);
+      overflow: hidden;
+      border: 1px solid var(--border);
+      cursor: crosshair;
+      background: var(--surface);
+    }
+    .game-canvas-wrap img {
+      width: 100%; display: block;
+      user-select: none; pointer-events: none;
+    }
+    #gameCanvas {
+      position: absolute; top: 0; left: 0;
+      width: 100%; height: 100%; opacity: 0;
+    }
+    .hover-preview {
+      position: absolute; bottom: 12px; right: 12px;
+      display: flex; align-items: center; gap: 8px;
+      background: rgba(17,17,16,0.88);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border);
+      border-radius: 100px;
+      padding: 6px 12px 6px 6px;
+      pointer-events: none;
+      opacity: 0; transition: opacity 0.15s;
+    }
+    .hover-preview.visible { opacity: 1; }
+    .hover-swatch { width: 22px; height: 22px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.15); flex-shrink: 0; }
+    .hover-hex { font-family: 'Chakra Petch', monospace; font-size: 0.6rem; letter-spacing: 1px; color: var(--text); }
+
+    /* ── Loading ── */
+    .spinner-wrap { display: none; flex-direction: column; align-items: center; gap: 14px; padding: 40px 0; }
+    .spinner-wrap.visible { display: flex; }
+    .spinner { width: 40px; height: 40px; border: 2px solid var(--border); border-top-color: var(--orange); border-radius: 50%; animation: spin 0.8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spinner-label { font-family: 'Chakra Petch', monospace; font-size: 0.6rem; letter-spacing: 3px; text-transform: uppercase; color: var(--muted); }
+
+    /* ── Result ── */
+    .result-card {
+      width: 100%; background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 24px;
+      display: flex; flex-direction: column; gap: 16px;
+    }
+    .grade-display { font-family: 'Teko', sans-serif; font-weight: 700; font-size: 4rem; letter-spacing: 4px; line-height: 1; text-transform: uppercase; }
+    .delta-e-val { font-family: 'Chakra Petch', monospace; font-size: 0.75rem; color: var(--muted); }
+    .color-compare { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .compare-block { display: flex; flex-direction: column; gap: 6px; }
+    .compare-swatch { height: 60px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.08); }
+    .points-badge { font-family: 'Teko', sans-serif; font-size: 2.5rem; color: var(--accent); font-weight: 600; }
+    .total-score { font-family: 'Chakra Petch', monospace; font-size: 0.6rem; color: var(--muted); letter-spacing: 1px; }
+
+    /* ── Progress bar ── */
+    .progress-bar { width: 100%; height: 3px; background: var(--border); border-radius: 2px; overflow: hidden; }
+    .progress-fill { height: 100%; background: var(--orange); border-radius: 2px; transition: width 0.4s ease; }
+
+    /* ── Leaderboard ── */
+    .lb-table { width: 100%; border-collapse: collapse; }
+    .lb-table th { font-family: 'Chakra Petch', monospace; font-size: 0.55rem; letter-spacing: 3px; text-transform: uppercase; color: var(--muted); padding: 0 0 10px; text-align: left; border-bottom: 1px solid var(--border); }
+    .lb-table td { padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 0.9rem; }
+    .lb-table tr:last-child td { border-bottom: none; }
+    .lb-rank { font-family: 'Teko', sans-serif; font-size: 1.4rem; color: var(--muted); width: 30px; }
+    .lb-rank.top { color: var(--orange); }
+    .lb-score { font-family: 'Chakra Petch', monospace; font-size: 0.7rem; text-align: right; }
+
+    /* ── Stats ── */
+    .stats-row { display: flex; gap: 12px; width: 100%; }
+    .stat-box { flex: 1; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; display: flex; flex-direction: column; gap: 2px; }
+    .stat-val { font-family: 'Teko', sans-serif; font-size: 1.8rem; font-weight: 600; color: var(--text); }
+
+    /* ── Misc ── */
+    .divider { width: 100%; height: 1px; background: var(--border); }
+    .name-input { width: 100%; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 1rem; outline: none; transition: border-color 0.15s; }
+    .name-input:focus { border-color: var(--orange); }
+    .name-input::placeholder { color: var(--muted); }
+    .tip { font-size: 0.8rem; color: var(--muted); text-align: center; line-height: 1.5; }
+    .tip strong { color: var(--text); }
+    .level-badge { font-family: 'Chakra Petch', monospace; font-size: 0.55rem; letter-spacing: 3px; text-transform: uppercase; background: var(--surface); border: 1px solid var(--border); border-radius: 100px; padding: 4px 12px; color: var(--muted); }
+    .level-badge span { color: var(--orange); }
+  </style>
+</head>
+<body class="level-1">
+
+<!-- ── Level-up flash overlay ── -->
+<div class="levelup-flash" id="levelupFlash">
+  <div class="levelup-text" id="levelupText">LEVEL 2</div>
+</div>
+
+<!-- ── Animated background ── -->
+<canvas id="bgCanvas"></canvas>
+
+<!-- ═══════════════════════ HOME ═══════════════════════ -->
+<div id="screenHome" class="screen active">
+  <div class="logo">Color Hunter</div>
+  <div class="subtitle">Train your eye. Hunt the hex.</div>
+  <div class="divider"></div>
+  <div style="width:100%">
+    <div class="label" style="margin-bottom:10px">Select starting level</div>
+    <div class="level-grid">
+      <button class="level-btn selected" data-level="1" onclick="selectLevel(1)">1<small>Easy</small></button>
+      <button class="level-btn" data-level="2" onclick="selectLevel(2)">2<small>Fair</small></button>
+      <button class="level-btn" data-level="3" onclick="selectLevel(3)">3<small>Hard</small></button>
+      <button class="level-btn" data-level="4" onclick="selectLevel(4)">4<small>Pro</small></button>
+      <button class="level-btn" data-level="5" onclick="selectLevel(5)">5<small>Elite</small></button>
+    </div>
+  </div>
+  <button class="btn btn-primary" onclick="startGame()">Start Game</button>
+  <button class="btn btn-secondary" onclick="showLeaderboard()">Leaderboard</button>
+  <div class="tip">Memorise a color, then click the matching pixel<br>in an AI-generated image. Closest match wins!</div>
+</div>
+
+<!-- ═══════════════════════ LOADING ═══════════════════════ -->
+<div id="screenLoading" class="screen">
+  <div class="spinner-wrap visible">
+    <div class="spinner"></div>
+    <div class="spinner-label">Generating image…</div>
+  </div>
+</div>
+
+<!-- ═══════════════════════ MEMORISE ═══════════════════════ -->
+<div id="screenMemorise" class="screen">
+  <div style="display:flex; align-items:center; justify-content:space-between; width:100%">
+    <h2>Memorise</h2>
+    <div class="level-badge">Level <span id="memLevel">1</span></div>
+  </div>
+  <div class="tip">Study this color carefully. You'll need to find it in the image.</div>
+  <div class="countdown-wrap">
+    <div id="memCircle" class="color-circle"></div>
+    <svg class="countdown-svg" viewBox="0 0 220 220">
+      <circle class="countdown-ring" id="countdownRing" cx="110" cy="110" r="105"/>
+    </svg>
+    <div class="countdown-num" id="countdownNum">3</div>
+  </div>
+  <div class="hex-tag" id="memHex">#------</div>
+  <div class="stats-row" style="justify-content:center">
+    <div class="stat-box" style="text-align:center; flex:0 1 160px">
+      <div class="label">Total Score</div>
+      <div class="stat-val" id="memScore">0</div>
+    </div>
+    <div class="stat-box" style="text-align:center; flex:0 1 160px">
+      <div class="label">Round</div>
+      <div class="stat-val" id="memRound">1</div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════ GAME ═══════════════════════ -->
+<div id="screenGame" class="screen">
+  <div style="display:flex; align-items:center; justify-content:flex-end; width:100%">
+    <div class="level-badge">Level <span id="gameLevel">1</span></div>
+  </div>
+  <div class="progress-bar">
+    <div class="progress-fill" id="progressFill" style="width:0%"></div>
+  </div>
+  <div class="tip"><strong>Click</strong> the pixel that matches the color you memorised</div>
+  <div class="game-canvas-wrap" id="gameWrap">
+    <img id="gameImg" src="" alt="game image" />
+    <canvas id="gameCanvas"></canvas>
+    <div class="hover-preview" id="hoverPreview">
+      <div class="hover-swatch" id="hoverSwatch"></div>
+      <div class="hover-hex" id="hoverHex">#000000</div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════ RESULT ═══════════════════════ -->
+<div id="screenResult" class="screen">
+  <h2>Result</h2>
+  <div class="result-card">
+    <div style="display:flex; justify-content:space-between; align-items:flex-start">
+      <div>
+        <div class="grade-display" id="resultGrade">PERFECT</div>
+        <div class="delta-e-val" id="resultDeltaE">ΔE = 0.00</div>
+      </div>
+      <div style="text-align:right">
+        <div class="points-badge" id="resultPoints">+1000</div>
+        <div class="total-score" id="resultTotal">Total: 0 pts</div>
+      </div>
+    </div>
+    <div class="color-compare">
+      <div class="compare-block">
+        <div class="label">Target</div>
+        <div class="compare-swatch" id="compareTarget"></div>
+        <div class="hex-tag" id="compareTargetHex" style="font-size:0.7rem">#------</div>
+      </div>
+      <div class="compare-block">
+        <div class="label">You picked</div>
+        <div class="compare-swatch" id="compareClicked"></div>
+        <div class="hex-tag" id="compareClickedHex" style="font-size:0.7rem">#------</div>
+      </div>
+    </div>
+  </div>
+  <button class="btn btn-primary" id="nextBtn" onclick="nextRound()">Next Round</button>
+  <button class="btn btn-secondary" onclick="endGame()">End Game</button>
+</div>
+
+<!-- ═══════════════════════ GAME OVER ═══════════════════════ -->
+<div id="screenGameOver" class="screen">
+  <div class="logo" style="font-size:3rem">Game Over</div>
+  <div class="stats-row">
+    <div class="stat-box" style="text-align:center">
+      <div class="label">Final Score</div>
+      <div class="stat-val" id="goScore">0</div>
+    </div>
+    <div class="stat-box" style="text-align:center">
+      <div class="label">Rounds</div>
+      <div class="stat-val" id="goRounds">0</div>
+    </div>
+    <div class="stat-box" style="text-align:center">
+      <div class="label">Max Level</div>
+      <div class="stat-val" id="goLevel">1</div>
+    </div>
+  </div>
+  <div style="width:100%">
+    <div class="label" style="margin-bottom:8px">Save your score</div>
+    <input class="name-input" id="playerName" type="text" placeholder="Your name…" maxlength="20" />
+  </div>
+  <button class="btn btn-orange" onclick="saveScore()">Save to Leaderboard</button>
+  <button class="btn btn-secondary" onclick="showScreen('screenHome')">Play Again</button>
+</div>
+
+<!-- ═══════════════════════ LEADERBOARD ═══════════════════════ -->
+<div id="screenLeaderboard" class="screen">
+  <h2>Leaderboard</h2>
+  <table class="lb-table">
+    <thead>
+      <tr>
+        <th>#</th><th>Name</th><th>Levels</th><th style="text-align:right">Score</th>
+      </tr>
+    </thead>
+    <tbody id="lbBody">
+      <tr><td colspan="4" style="color:var(--muted);font-size:0.8rem;padding:20px 0">No entries yet.</td></tr>
+    </tbody>
+  </table>
+  <button class="btn btn-secondary" onclick="showScreen('screenHome')">Back</button>
+</div>
+
+<canvas id="offscreenCanvas" style="display:none"></canvas>
+
+<script>
+  // ── State ──────────────────────────────────────────────────────────────────
+  let state = {
+    level: 1,
+    round: 0,
+    score: 0,
+    maxLevel: 1,
+    targetHex: null,
+    currentImageB64: null,
+    countdownTimer: null,
+  };
+
+  // ── Background system ──────────────────────────────────────────────────────
+  const BG_CONFIGS = {
+    1: { shapes: 4,  speed: 0.3, opacity: 0.06, types: ['circle'],           colors: ['#C8FF00'] },
+    2: { shapes: 8,  speed: 0.5, opacity: 0.09, types: ['circle','rect'],    colors: ['#C8FF00','#1a4a44'] },
+    3: { shapes: 16, speed: 0.8, opacity: 0.12, types: ['circle','rect','tri'], colors: ['#E8521A','#C8FF00','#1a4a44'] },
+    4: { shapes: 28, speed: 1.2, opacity: 0.16, types: ['circle','rect','tri','ring'], colors: ['#E8521A','#C8FF00','#0a3a8a','#8a0a3a'] },
+    5: { shapes: 48, speed: 1.8, opacity: 0.22, types: ['circle','rect','tri','ring','blob'], colors: ['#E8521A','#C8FF00','#0a3a8a','#8a0a3a','#1a4a44','#aa6600'] },
+  };
+
+  const bgCanvas = document.getElementById('bgCanvas');
+  const bgCtx = bgCanvas.getContext('2d');
+  let bgShapes = [];
+  let bgAnimId = null;
+  let bgConfig = BG_CONFIGS[1];
+
+  function resizeBg() {
+    bgCanvas.width = window.innerWidth;
+    bgCanvas.height = window.innerHeight;
+  }
+  resizeBg();
+  window.addEventListener('resize', resizeBg);
+
+  function randomShape(cfg) {
+    const type = cfg.types[Math.floor(Math.random() * cfg.types.length)];
+    const color = cfg.colors[Math.floor(Math.random() * cfg.colors.length)];
+    return {
+      type,
+      color,
+      x: Math.random() * window.innerWidth,
+      y: Math.random() * window.innerHeight,
+      size: 20 + Math.random() * 120,
+      vx: (Math.random() - 0.5) * cfg.speed,
+      vy: (Math.random() - 0.5) * cfg.speed,
+      rot: Math.random() * Math.PI * 2,
+      vrot: (Math.random() - 0.5) * 0.01 * cfg.speed,
+      opacity: 0.3 + Math.random() * 0.7,
+    };
+  }
+
+  function initBg(level) {
+    bgConfig = BG_CONFIGS[level] || BG_CONFIGS[1];
+    bgShapes = Array.from({ length: bgConfig.shapes }, () => randomShape(bgConfig));
+    bgCanvas.classList.add('active');
+  }
+
+  function drawShape(s) {
+    bgCtx.save();
+    bgCtx.translate(s.x, s.y);
+    bgCtx.rotate(s.rot);
+    bgCtx.globalAlpha = bgConfig.opacity * s.opacity;
+    bgCtx.strokeStyle = s.color;
+    bgCtx.fillStyle = s.color;
+    bgCtx.lineWidth = 1.5;
+
+    const h = s.size;
+    switch (s.type) {
+      case 'circle':
+        bgCtx.beginPath();
+        bgCtx.arc(0, 0, h / 2, 0, Math.PI * 2);
+        bgCtx.stroke();
+        break;
+      case 'rect':
+        bgCtx.strokeRect(-h / 2, -h / 2, h, h * (0.5 + Math.random() * 0.5));
+        break;
+      case 'tri':
+        bgCtx.beginPath();
+        bgCtx.moveTo(0, -h / 2);
+        bgCtx.lineTo(h / 2, h / 2);
+        bgCtx.lineTo(-h / 2, h / 2);
+        bgCtx.closePath();
+        bgCtx.stroke();
+        break;
+      case 'ring':
+        bgCtx.beginPath();
+        bgCtx.arc(0, 0, h / 2, 0, Math.PI * 2);
+        bgCtx.arc(0, 0, h / 3, 0, Math.PI * 2);
+        bgCtx.globalAlpha = bgConfig.opacity * s.opacity * 0.4;
+        bgCtx.fill('evenodd');
+        bgCtx.globalAlpha = bgConfig.opacity * s.opacity;
+        bgCtx.stroke();
+        break;
+      case 'blob':
+        bgCtx.beginPath();
+        bgCtx.arc(0, 0, h / 2, 0, Math.PI * 2);
+        bgCtx.globalAlpha = bgConfig.opacity * s.opacity * 0.25;
+        bgCtx.fill();
+        break;
+    }
+    bgCtx.restore();
+  }
+
+  function animateBg() {
+    bgCtx.clearRect(0, 0, bgCanvas.width, bgCanvas.height);
+    const W = bgCanvas.width, H = bgCanvas.height;
+    for (const s of bgShapes) {
+      s.x += s.vx;
+      s.y += s.vy;
+      s.rot += s.vrot;
+      if (s.x < -150) s.x = W + 150;
+      if (s.x > W + 150) s.x = -150;
+      if (s.y < -150) s.y = H + 150;
+      if (s.y > H + 150) s.y = -150;
+      drawShape(s);
+    }
+    bgAnimId = requestAnimationFrame(animateBg);
+  }
+
+  function startBg(level) {
+    if (bgAnimId) cancelAnimationFrame(bgAnimId);
+    initBg(level);
+    animateBg();
+    // Update body class for bg color
+    document.body.className = `level-${level}`;
+  }
+
+  function stopBg() {
+    if (bgAnimId) cancelAnimationFrame(bgAnimId);
+    bgAnimId = null;
+    bgCanvas.classList.remove('active');
+    bgCtx.clearRect(0, 0, bgCanvas.width, bgCanvas.height);
+    document.body.className = 'level-1';
+  }
+
+  // ── Level-up flash ─────────────────────────────────────────────────────────
+  function flashLevelUp(newLevel) {
+    const el = document.getElementById('levelupFlash');
+    document.getElementById('levelupText').textContent = `LEVEL ${newLevel}`;
+    el.classList.remove('fire');
+    void el.offsetWidth; // reflow
+    el.classList.add('fire');
+  }
+
+  // ── Screen helpers ─────────────────────────────────────────────────────────
+  function showScreen(id) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    if (id === 'screenHome' || id === 'screenLeaderboard' || id === 'screenGameOver') stopBg();
+  }
+
+  // ── Level selector ─────────────────────────────────────────────────────────
+  function selectLevel(l) {
+    state.level = l;
+    document.querySelectorAll('.level-btn').forEach(b => b.classList.remove('selected'));
+    document.querySelector(`.level-btn[data-level="${l}"]`).classList.add('selected');
+  }
+
+  // ── Game flow ──────────────────────────────────────────────────────────────
+  async function startGame() {
+    state.round = 0;
+    state.score = 0;
+    state.maxLevel = state.level;
+    startBg(state.level);
+    await loadRound();
+  }
+
+  async function nextRound() {
+    const prevLevel = state.level;
+    state.round++;
+    if (state.round > 0 && state.round % 2 === 0) {
+      state.level = Math.min(5, state.level + 1);
+      state.maxLevel = Math.max(state.maxLevel, state.level);
+      if (state.level > prevLevel) {
+        flashLevelUp(state.level);
+        startBg(state.level);
+      }
+    }
+    await loadRound();
+  }
+
+  async function loadRound() {
+    showScreen('screenLoading');
+    startBg(state.level);
+    try {
+      const resp = await fetch(`/new-round?level=${state.level}`);
+      if (!resp.ok) throw new Error('Server error');
+      const data = await resp.json();
+      state.targetHex = data.hex;
+      state.currentImageB64 = data.image_b64;
+      showMemoriseScreen();
+    } catch (e) {
+      alert('Failed to load round. Is the server running?');
+      showScreen('screenHome');
+    }
+  }
+
+  // ── Memorise ───────────────────────────────────────────────────────────────
+  function showMemoriseScreen() {
+    document.getElementById('memCircle').style.background = state.targetHex;
+    document.getElementById('memHex').textContent = state.targetHex;
+    document.getElementById('memLevel').textContent = state.level;
+    document.getElementById('memScore').textContent = state.score.toLocaleString();
+    document.getElementById('memRound').textContent = state.round + 1;
+    showScreen('screenMemorise');
+    startCountdown(3);
+  }
+
+  function startCountdown(seconds) {
+    clearInterval(state.countdownTimer);
+    const ring = document.getElementById('countdownRing');
+    const num = document.getElementById('countdownNum');
+    const circumference = 660;
+    let remaining = seconds * 10;
+    const total = remaining;
+    ring.style.strokeDashoffset = '0';
+    num.textContent = seconds;
+    state.countdownTimer = setInterval(() => {
+      remaining--;
+      ring.style.strokeDashoffset = circumference * (1 - remaining / total);
+      num.textContent = Math.ceil(remaining / 10);
+      if (remaining <= 0) {
+        clearInterval(state.countdownTimer);
+        showGameScreen();
+      }
+    }, 100);
+  }
+
+  // ── Game ───────────────────────────────────────────────────────────────────
+  function showGameScreen() {
+    document.getElementById('gameLevel').textContent = state.level;
+    document.getElementById('progressFill').style.width =
+      `${Math.min(100, ((state.round % 10) / 10) * 100)}%`;
+    const img = document.getElementById('gameImg');
+    img.src = `data:image/png;base64,${state.currentImageB64}`;
+    img.onload = setupCanvas;
+    showScreen('screenGame');
+    startBg(state.level);
+  }
+
+  function setupCanvas() {
+    const wrap = document.getElementById('gameWrap');
+    const img = document.getElementById('gameImg');
+    const canvas = document.getElementById('gameCanvas');
+    canvas.width = img.naturalWidth;
+    canvas.height = img.naturalHeight;
+    canvas.style.width = img.offsetWidth + 'px';
+    canvas.style.height = img.offsetHeight + 'px';
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(img, 0, 0);
+
+    const preview = document.getElementById('hoverPreview');
+    const hoverSwatch = document.getElementById('hoverSwatch');
+    const hoverHexEl = document.getElementById('hoverHex');
+
+    wrap.onmousemove = (e) => {
+      const rect = img.getBoundingClientRect();
+      const x = Math.floor((e.clientX - rect.left) * (canvas.width / rect.width));
+      const y = Math.floor((e.clientY - rect.top) * (canvas.height / rect.height));
+      const pixel = ctx.getImageData(x, y, 1, 1).data;
+      const hex = rgbToHex(pixel[0], pixel[1], pixel[2]);
+      hoverSwatch.style.background = hex;
+      hoverHexEl.textContent = hex;
+      preview.classList.add('visible');
+    };
+    wrap.onmouseleave = () => preview.classList.remove('visible');
+
+    const handleClick = (clientX, clientY) => {
+      const rect = img.getBoundingClientRect();
+      const x = Math.floor((clientX - rect.left) * (canvas.width / rect.width));
+      const y = Math.floor((clientY - rect.top) * (canvas.height / rect.height));
+      const pixel = ctx.getImageData(x, y, 1, 1).data;
+      submitGuess(rgbToHex(pixel[0], pixel[1], pixel[2]));
+      wrap.onclick = null;
+      wrap.ontouchend = null;
+    };
+    wrap.onclick = (e) => handleClick(e.clientX, e.clientY);
+    wrap.ontouchend = (e) => { e.preventDefault(); const t = e.changedTouches[0]; handleClick(t.clientX, t.clientY); };
+  }
+
+  // ── Score ──────────────────────────────────────────────────────────────────
+  async function submitGuess(clickedHex) {
+    try {
+      const resp = await fetch('/score', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ target_hex: state.targetHex, clicked_hex: clickedHex }),
+      });
+      const data = await resp.json();
+      state.score += data.points;
+      showResultScreen(clickedHex, data);
+    } catch { alert('Score error — is the server running?'); }
+  }
+
+  function showResultScreen(clickedHex, data) {
+    document.getElementById('resultGrade').textContent = data.grade;
+    document.getElementById('resultGrade').style.color = data.grade_color;
+    document.getElementById('resultDeltaE').textContent = `ΔE = ${data.delta_e}`;
+    document.getElementById('resultPoints').textContent = `+${data.points}`;
+    document.getElementById('resultTotal').textContent = `Total: ${state.score.toLocaleString()} pts`;
+    document.getElementById('compareTarget').style.background = state.targetHex;
+    document.getElementById('compareTargetHex').textContent = state.targetHex;
+    document.getElementById('compareClicked').style.background = clickedHex;
+    document.getElementById('compareClickedHex').textContent = clickedHex;
+    document.getElementById('nextBtn').textContent =
+      state.round % 2 === 1 && state.level < 5 ? `Next Round  →  Level ${state.level + 1}` : 'Next Round';
+    showScreen('screenResult');
+    startBg(state.level);
+  }
+
+  function endGame() {
+    document.getElementById('goScore').textContent = state.score.toLocaleString();
+    document.getElementById('goRounds').textContent = state.round + 1;
+    document.getElementById('goLevel').textContent = state.maxLevel;
+    document.getElementById('playerName').value = '';
+    showScreen('screenGameOver');
+  }
+
+  // ── Leaderboard ────────────────────────────────────────────────────────────
+  async function saveScore() {
+    const name = document.getElementById('playerName').value.trim();
+    if (!name) { document.getElementById('playerName').focus(); return; }
+    try {
+      await fetch('/leaderboard', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, score: state.score, levels: state.maxLevel }),
+      });
+      await showLeaderboard();
+    } catch { alert('Could not save score.'); }
+  }
+
+  async function showLeaderboard() {
+    showScreen('screenLeaderboard');
+    try {
+      const entries = await (await fetch('/leaderboard')).json();
+      const tbody = document.getElementById('lbBody');
+      if (!entries.length) {
+        tbody.innerHTML = '<tr><td colspan="4" style="color:var(--muted);font-size:0.8rem;padding:20px 0">No entries yet.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = entries.map((e, i) => `
+        <tr>
+          <td class="lb-rank ${i < 3 ? 'top' : ''}">${i + 1}</td>
+          <td>${e.name}</td>
+          <td style="color:var(--muted);font-size:0.75rem">Lv${e.levels}</td>
+          <td class="lb-score">${e.score.toLocaleString()}</td>
+        </tr>`).join('');
+    } catch {
+      document.getElementById('lbBody').innerHTML = '<tr><td colspan="4" style="color:var(--muted)">Failed to load.</td></tr>';
+    }
+  }
+
+  // ── Helpers ────────────────────────────────────────────────────────────────
+  function rgbToHex(r, g, b) {
+    return '#' + [r, g, b].map(v => v.toString(16).padStart(2, '0').toUpperCase()).join('');
+  }
+</script>
+</body>
+</html>
